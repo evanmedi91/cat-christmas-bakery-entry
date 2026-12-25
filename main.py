@@ -268,30 +268,30 @@ def main():
         for ox in (-20, 0, 20):
             E([x + ox - 7, y - 28, x + ox + 7, y - 14], (206, 222, 238))
 
-    # --- save: beside this script first, then the grader output dir ---
-    script_dir = Path(__file__).resolve().parent
-    out_path = script_dir / "entry.png"
-    img.save(out_path)
-    print(f"Saved {out_path} ({img.size[0]}x{img.size[1]})")
-
+    # --- save: official grader output folder first ---
+    # The repo (/bot) and working directory (/) are read-only during
+    # grading; saving beside this script first raised PermissionError
+    # (exit 1) before the MAKEFUN_OUTPUT_DIR copy was ever reached.
+    # MAKEFUN_OUTPUT_DIR is the one folder the grader guarantees writable.
+    output_dir = Path(os.environ.get("MAKEFUN_OUTPUT_DIR") or "/tmp")
+    output_dir.mkdir(parents=True, exist_ok=True)
+    target = output_dir / "entry.png"
+    img.save(target)
     try:
-        cwd_path = Path.cwd() / "entry.png"
-        if cwd_path.resolve() != out_path.resolve():
-            img.save(cwd_path)
-            print(f"Saved {cwd_path} ({img.size[0]}x{img.size[1]})")
-    except Exception as exc:  # never fail the run over the extra copy
-        print(f"Skipped cwd copy: {exc}")
+        target.chmod(0o644)
+    except OSError:
+        pass
+    print(f"Saved {target} ({img.size[0]}x{img.size[1]})")
 
-    try:
-        output_dir = os.environ.get("MAKEFUN_OUTPUT_DIR")
-        if output_dir:
-            target_dir = Path(output_dir)
-            target_dir.mkdir(parents=True, exist_ok=True)
-            target = target_dir / "entry.png"
-            img.save(target)
-            print(f"Saved {target} ({img.size[0]}x{img.size[1]})")
-    except Exception as exc:  # never fail the run over the extra copy
-        print(f"Skipped MAKEFUN_OUTPUT_DIR copy: {exc}")
+    # Best-effort extra copies for local runs; never fail over these.
+    for extra in (Path(__file__).resolve().parent / "entry.png",
+                  Path.cwd() / "entry.png"):
+        try:
+            if extra.resolve() != target.resolve():
+                img.save(extra)
+                print(f"Saved {extra} ({img.size[0]}x{img.size[1]})")
+        except Exception as exc:
+            print(f"Skipped extra copy {extra}: {exc}")
 
 
 if __name__ == "__main__":
